@@ -7,6 +7,7 @@ import { restaurantsRouter } from "./api/restaurants.routes.js";
 import { cartRouter } from "./api/cart.routes.js";
 import { ordersRouter } from "./api/orders.routes.js";
 import { mcpRouter } from "./mcp/server.js";
+import { chatRouter } from "./agent/routes.js";
 import { ERROR_CODES } from "./services/constants.js";
 import { AppError } from "./services/errors.js";
 
@@ -26,6 +27,7 @@ export function createApp() {
   app.use("/api/cart", cartRouter);
   app.use("/api/orders", ordersRouter);
   app.use("/mcp", mcpRouter);
+  app.use("/api/chat", chatRouter);
 
   app.use((_req, _res, next) => {
     next(new AppError(404, ERROR_CODES.NOT_FOUND, "Route not found."));
