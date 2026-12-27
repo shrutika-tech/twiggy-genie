@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file=.env src/index.ts",
+    "dev:web": "vite",
     "seed": "tsx --env-file=.env src/seed.ts",
-    "build": "tsc",
+    "build": "tsc && vite build",
     "start": "node dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "tsx --env-file=.env evals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.149",
@@ -19,12 +21,17 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "mongoose": "^9.13.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

@@ -7,6 +7,7 @@ import {
   loginSchema,
   loginUser,
   logoutUser,
+  rotateMcpToken,
   signupSchema,
   signupUser,
   updateProfile,
@@ -52,6 +53,11 @@ authRouter.put("/me", requireAuth, async (req, res) => {
   const input = updateProfileSchema.parse(req.body);
   const user = await updateProfile(req.user!.id, input);
   res.json({ user });
+});
+
+authRouter.post("/me/token", requireAuth, async (req, res) => {
+  const token = await rotateMcpToken(req.user!.id);
+  res.status(201).json({ token });
 });
 
 authRouter.post("/eval/token", evalTokenLimiter, async (req, res) => {

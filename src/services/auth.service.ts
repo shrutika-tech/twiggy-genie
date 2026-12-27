@@ -222,3 +222,18 @@ export async function createEvalUser(input: z.infer<typeof evalTokenSchema>): Pr
   });
   return token;
 }
+
+export async function rotateMcpToken(userId: string): Promise<string> {
+  const token = generateToken();
+  const updated = await User.findOneAndUpdate(
+    { _id: userId },
+    { $set: { tokenHash: hashToken(token) } },
+    { new: true },
+  )
+    .select("_id")
+    .lean();
+  if (!updated) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found.");
+  }
+  return token;
+}

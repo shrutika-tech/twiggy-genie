@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
@@ -28,6 +30,19 @@ export function createApp() {
   app.use("/api/orders", ordersRouter);
   app.use("/mcp", mcpRouter);
   app.use("/api/chat", chatRouter);
+
+  const webDist = path.resolve(process.cwd(), "web", "dist");
+  const webIndex = path.join(webDist, "index.html");
+  if (existsSync(webIndex)) {
+    app.use(express.static(webDist));
+    app.get("/{*splat}", (req, res, next) => {
+      if (req.path.startsWith("/api/") || req.path.startsWith("/mcp") || req.path === "/health") {
+        next();
+        return;
+      }
+      res.sendFile(webIndex);
+    });
+  }
 
   app.use((_req, _res, next) => {
     next(new AppError(404, ERROR_CODES.NOT_FOUND, "Route not found."));

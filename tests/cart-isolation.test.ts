@@ -123,6 +123,7 @@ import {
   authenticateByToken,
   createEvalUser,
   getProfile,
+  rotateMcpToken,
   signupUser,
   updateProfile,
   type AuthUser,
@@ -348,5 +349,10 @@ describe("cart guardrails and user isolation", () => {
     await updateProfile(userA.id, { budget: 999 });
     expect((await getProfile(userA.id)).budget).toBe(999);
     expect((await getProfile(userB.id)).budget).toBe(800);
+
+    const rotated = await rotateMcpToken(signedUp.id);
+    expect(store.users.get(signedUp.id).tokenHash).toBe(hashToken(rotated));
+    expect(store.users.get(signedUp.id).sessionTokenHash).toBe(hashToken(sessionToken));
+    expect((await authenticateByToken(rotated))?.id).toBe(signedUp.id);
   });
 });
