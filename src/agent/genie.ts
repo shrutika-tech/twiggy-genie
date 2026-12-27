@@ -51,6 +51,46 @@ export interface GenieChatOutput {
 const MAX_TOOL_STEPS = 8;
 const LLM_TIMEOUT_MS = 45_000;
 
+// Compact verbose MCP payloads before sending back to the LLM to cut token usage
+// and prevent free-tier TPM rate limits / timeouts. Full data is preserved in state.
+function compactForModel(toolName: string, data: Record<string, unknown>): Record<string, unknown> {
+  if (toolName === "search_restaurants" && Array.isArray(data.restaurants)) {
+    const list = data.restaurants as Record<string, unknown>[];
+    const prioritized = [...list.filter((r) => r.is_open), ...list.filter((r) => !r.is_open)].slice(0, 5);
+    return {
+      total: data.total,
+      restaurants: prioritized.map((r) => ({
+        id: r.id,
+        name: r.name,
+        cuisine: r.cuisine,
+        rating: r.rating,
+        eta: r.eta_minutes,
+        min_price: r.min_price,
+        safe: r.safe_dish_count,
+        open: r.is_open,
+      })),
+    };
+  }
+  if (toolName === "get_menu" && Array.isArray(data.dishes)) {
+    const rest = (data.restaurant ?? {}) as Record<string, unknown>;
+    const dishes = (data.dishes as Record<string, unknown>[]).slice(0, 12);
+    return {
+      restaurant: { id: rest.id, name: rest.name, open: rest.is_open },
+      hidden_count: data.hidden_count,
+      dishes: dishes.map((d) => ({
+        id: d.id,
+        name: d.name,
+        veg: d.veg_type,
+        jain: d.jain_friendly,
+        spice: d.spice_level,
+        price: d.price,
+        prep: d.prep_minutes,
+      })),
+    };
+  }
+  return data;
+}
+
 function parseToolPayload(result: unknown): { isError: boolean; data: Record<string, unknown> } {
   const res = result as {
     isError?: boolean;
@@ -138,7 +178,7 @@ export async function runGenieChat(input: GenieChatInput): Promise<GenieChatOutp
           lastOrder = parsed.data;
         }
       }
-      return parsed.isError ? { error: parsed.data } : parsed.data;
+      return parsed.isError ? { error: parsed.data } : compactForModel(name, parsed.data);
     } catch (err) {
       toolTrace.push({
         name,
@@ -258,7 +298,12 @@ export async function runGenieChat(input: GenieChatInput): Promise<GenieChatOutp
       messages,
       tools,
       stopWhen: stepCountIs(MAX_TOOL_STEPS),
+      maxOutputTokens: 350,
+      maxRetries: 1,
       abortSignal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+      ...(modelName.startsWith("groq:")
+        ? { providerOptions: { groq: { reasoningEffort: "low" } } }
+        : {}),
     });
 
     const usageRaw = result.usage as {

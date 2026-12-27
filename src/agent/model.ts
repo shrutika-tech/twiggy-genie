@@ -5,7 +5,7 @@ import { ERROR_CODES } from "../services/constants.js";
 import { AppError } from "../services/errors.js";
 
 const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 export function resolveLanguageModel(): { model: LanguageModel; modelName: string } {
   const configured = process.env.LLM_MODEL?.trim();
