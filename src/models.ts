@@ -42,9 +42,13 @@ export const Confirmation = model("Confirmation", new Schema({
 }));
 
 export const Order = model("Order", new Schema({
-  userId, restaurantId: String, items: [item], total: Number,
+  userId, restaurantId: String, restaurantName: String, items: [item], total: Number,
+  etaMinutes: Number,
+  addressSnapshot: { line: String, lat: Number, lng: Number },
   status: {
     type: String, default: "PLACED",
     enum: ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
   },
+  cancelledAt: Date,
+  statusHistory: [{ status: String, at: Date }],
 }, { timestamps: true }));
