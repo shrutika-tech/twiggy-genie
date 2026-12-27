@@ -51,6 +51,15 @@ export interface GenieChatOutput {
 const MAX_TOOL_STEPS = 8;
 const LLM_TIMEOUT_MS = 45_000;
 
+// Some models (e.g. Groq openai/gpt-oss-120b) emit null for unset optional fields.
+function stripNullish(obj: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== null && v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
 // Compact verbose MCP payloads before sending back to the LLM to cut token usage
 // and prevent free-tier TPM rate limits / timeouts. Full data is preserved in state.
 function compactForModel(toolName: string, data: Record<string, unknown>): Record<string, unknown> {
@@ -148,13 +157,14 @@ export async function runGenieChat(input: GenieChatInput): Promise<GenieChatOutp
     userSaidYes && Boolean(input.pendingPreview?.needs_high_value_approval);
 
   const callMcp = async (name: string, args: Record<string, unknown>) => {
+    const cleanArgs = stripNullish(args);
     const start = Date.now();
     try {
-      const raw = await client.callTool({ name, arguments: args });
+      const raw = await client.callTool({ name, arguments: cleanArgs });
       const parsed = parseToolPayload(raw);
       toolTrace.push({
         name,
-        args,
+        args: cleanArgs,
         duration_ms: Date.now() - start,
         ok: !parsed.isError,
         ...(parsed.isError && typeof parsed.data.code === "string"
@@ -206,13 +216,13 @@ export async function runGenieChat(input: GenieChatInput): Promise<GenieChatOutp
     search_restaurants: tool({
       description: "Search safe restaurants in the user's city filtered by diet and allergens.",
       inputSchema: z.object({
-        cuisine: z.string().optional(),
-        veg: z.boolean().optional(),
-        max_price: z.number().positive().optional(),
-        min_rating: z.number().min(0).max(5).optional(),
-        max_eta: z.number().positive().optional(),
-        spice_level: z.number().int().min(0).max(5).optional(),
-        text: z.string().optional(),
+        cuisine: z.string().nullish(),
+        veg: z.boolean().nullish(),
+        max_price: z.number().positive().nullish(),
+        min_rating: z.number().min(0).max(5).nullish(),
+        max_eta: z.number().positive().nullish(),
+        spice_level: z.number().int().min(0).max(5).nullish(),
+        text: z.string().nullish(),
       }),
       execute: (args) => callMcp("search_restaurants", args),
     }),
@@ -242,15 +252,15 @@ export async function runGenieChat(input: GenieChatInput): Promise<GenieChatOutp
     preview_order: tool({
       description: "Validate the cart and generate a 5-minute confirmation_id.",
       inputSchema: z.object({
-        max_total: z.number().positive().optional(),
-        approve_high_value: z.boolean().optional(),
+        max_total: z.number().positive().nullish(),
+        approve_high_value: z.boolean().nullish(),
       }),
       execute: (args) => {
         if (args.approve_high_value && !approvedHighValue) {
           return Promise.resolve(
             blockedApproval(
               "preview_order",
-              args,
+              stripNullish(args),
               "Orders over ₹2,000 require explicit user approval before setting approve_high_value: true.",
             ),
           );

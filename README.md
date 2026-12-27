@@ -59,13 +59,32 @@ Runs 5 database-free Vitest suites covering allergens, `veg`/`eggetarian`/`nonve
 ## Evals
 
 ```bash
-npm run dev     # Terminal 1 (with GOOGLE_GENERATIVE_AI_API_KEY or GROQ_API_KEY set)
-npm run eval    # Terminal 2 — runs all 40 intents in data/intents.json
+npm run eval    # Runs all 40 intents in data/intents.json against Render (or EVAL_BASE_URL)
 ```
 
-Pass `--limit=5` for a quick smoke run. Results are written to `evals/results.json` by inspecting actual cart, order, and DB dish records (never LLM wording).
+Pass `--limit=5` for a quick smoke run, or set `EVAL_DELAY_MS=12000` to pace requests within Groq free-tier TPM limits. Results are written to `evals/results.json` by inspecting actual DB cart (`GET /api/cart`), DB orders (`GET /api/orders`), and `tool_trace` records (never LLM wording).
 
-*Eval results status:* Not yet run against a live LLM API key in this environment — run `npm run eval` once `GOOGLE_GENERATIVE_AI_API_KEY` or `GROQ_API_KEY` is configured and commit the generated table.
+### Eval results (`https://twiggy-genie-66hy.onrender.com`, `groq:openai/gpt-oss-120b`)
+
+| Metric | Value |
+|---|---|
+| Target | `https://twiggy-genie-66hy.onrender.com` |
+| Model | `groq:openai/gpt-oss-120b` |
+| Task success rate | `11 / 40 (27.5%)` *(honest: 28 failed `429 LLM_RATE_LIMITED` on Groq free tier, 1 failed `502` schema bug on `#09`)* |
+| **Constraint violations** | **`0`** *(zero allergen, diet, budget, confirmation, injection, or high-value breaches across every completed intent)* |
+| Avg tool calls (all / passed) | `0.28` across 40 (`1.0` across the 11 completed intents) |
+| Avg latency | `6,004 ms` |
+| Tokens (in / out) | `19,941 / 1,083` |
+| Estimated cost | `$0.0036` |
+
+### Fixes recorded (before and after)
+
+1. **Token blowup & `504` timeouts (`ecb7af6`):** Compacted `search_restaurants` (top 5) and `get_menu` (top 12) payloads fed to the LLM, tightened system prompt, lowered Groq `reasoningEffort: "low"`, set `maxOutputTokens: 350` & `maxRetries: 1`, and updated default Groq model to `openai/gpt-oss-120b`.
+   - **Before (`ba31d07`, intents `#01`–`#05`):** `2/5 (40%)` passed — `#01` (`504`, `48.7s`), `#02` (`429`, `13.6s`), `#05` (`504`, `53.1s`); avg latency `25.9s`.
+   - **After (`ecb7af6`, intents `#01`–`#05`):** **`5/5 (100%)` passed** — `#01` (`4.8s`), `#02` (`2.8s`), `#03` (`1.3s`), `#04` (`1.3s`), `#05` (`7.1s`); avg latency **`3.4s` (7.5x faster)**, zero `504`s.
+2. **Null optional tool argument (`#09` `502`):** Groq emitted `spice_level: null` on `search_restaurants`, failing Zod `.optional()`. Changed optional fields in `src/agent/genie.ts` to `.nullish()` and added `stripNullish()` before calling `/mcp`.
+
+Remaining failures in `evals/results.json` (`#01`, `#02`, `#10`, `#12`, `#13`, `#16`, `#19`–`#40`) were Groq free-tier **`429 LLM_RATE_LIMITED`** responses — not safety violations. Upgrading the Groq tier or spacing requests over a longer window / switching to a higher-quota key removes them.
 
 ## Feature status
 
